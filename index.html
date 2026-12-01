@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор расхода и стоимости топлива — Веб-таблица</title>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Шрифт Inter для четкой читаемости чисел и таблиц -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+        }
+        /* Аккуратный вид числовых полей без стандартных стрелок */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        /* Стилизация ячеек в духе табличного редактора */
+        .sheet-cell-input {
+            width: 100%;
+            height: 100%;
+            background: transparent;
+            border: 2px solid transparent;
+            transition: all 0.12s ease;
+        }
+        .sheet-cell-input:hover {
+            background-color: rgba(255, 255, 255, 0.8);
+        }
+        .sheet-cell-input:focus {
+            background-color: #ffffff;
+            border-color: #1B4965;
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(27, 73, 101, 0.15);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Верхняя шапка в фирменном цвете #1B4965 -->
+    <header class="bg-[#1B4965] text-white shadow-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-white/15 backdrop-blur-sm border border-white/20 flex items-center justify-center shrink-0">
+                    <!-- Иконка топливной колонки и таблицы -->
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 text-sky-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 10h11M9 21V3m0 0L5 7m4-4l4 4m5 4v7a2 2 0 01-2 2h-2a2 2 0 01-2-2v-3a2 2 0 00-2-2H9" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Калькулятор расхода и стоимости топлива</h1>
+                    <p class="text-xs text-sky-200/90 hidden sm:block">Веб-таблица, совместимая с Google Таблицами (kalkulaator.ee)</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+                <div class="hidden md:flex items-center gap-2 text-xs font-medium bg-white/10 border border-white/15 px-3 py-1.5 rounded-full text-sky-100">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span>Сохранено в браузере</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Всплывающее уведомление (Toast вместо alert) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform transition-all duration-300 translate-y-20 opacity-0 pointer-events-none">
+        <div class="bg-[#1B4965] text-white px-4 py-3 rounded-xl shadow-xl border border-white/15 flex items-center gap-3 text-sm font-medium">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-emerald-300 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+            </svg>
+            <span id="toast-message">Готово</span>
+        </div>
+    </div>
+
+    <!-- Основная рабочая область -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- БЛОК 1: Быстрый интерактивный мини-калькулятор (синхронизирован с активным листом) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="px-5 py-4 bg-slate-50/80 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#1B4965] text-white text-xs font-bold">fx</span>
+                    <div>
+                        <h2 class="text-sm sm:text-base font-bold text-slate-900">Быстрый калькулятор (мгновенный расчет)</h2>
+                        <p id="calc-subtitle" class="text-xs text-slate-500">Режим 1: расчет топлива и стоимости по расстоянию</p>
+                    </div>
+                </div>
+
+                <!-- Переключатель режимов мини-калькулятора -->
+                <div class="inline-flex p-1 bg-slate-200/70 rounded-xl self-start sm:self-auto">
+                    <button id="calc-mode-btn-trips" type="button" onclick="switchSheet('trips')"
+                        class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-[#1B4965] text-white shadow-sm">
+                        Стоимость поездки
+                    </button>
+                    <button id="calc-mode-btn-consumption" type="button" onclick="switchSheet('consumption')"
+                        class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">
+                        Средний расход по чеку
+                    </button>
+                </div>
+            </div>
+
+            <!-- Форма мини-калькулятора для Листа 1 (Прямой расчет) -->
+            <div id="mini-calc-trips" class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
+                    <div>
+                        <label for="q-trip-route" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Дата / Маршрут</label>
+                        <input type="text" id="q-trip-route" placeholder="Силламяэ — Таллинн"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-[#1B4965] focus:ring-2 focus:ring-[#1B4965]/20">
+                    </div>
+                    <div>
+                        <label for="q-trip-dist" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Расстояние (км)</label>
+                        <input type="number" id="q-trip-dist" value="185" min="0" step="any" oninput="updateMiniCalcTrips()"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#1B4965] focus:ring-2 focus:ring-[#1B4965]/20">
+                    </div>
+                    <div>
+                        <label for="q-trip-cons" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Расход (л/100 км)</label>
+                        <input type="number" id="q-trip-cons" value="6.5" min="0" step="any" oninput="updateMiniCalcTrips()"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#1B4965] focus:ring-2 focus:ring-[#1B4965]/20">
+                    </div>
+                    <div>
+                        <label for="q-trip-price" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Цена топлива (€/л)</label>
+                        <input type="number" id="q-trip-price" value="1.649" min="0" step="any" oninput="updateMiniCalcTrips()"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#1B4965] focus:ring-2 focus:ring-[#1B4965]/20">
+                    </div>
+                </div>
+
+                <div class="lg:col-span-4 bg-slate-50 rounded-xl p-3.5 border border-slate-200 flex flex-col sm:flex-row lg:flex-col xl:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-4">
+                        <div>
+                            <div class="text-[11px] font-medium text-slate-500">Топливо</div>
+                            <div class="text-base font-bold text-slate-900"><span id="q-trip-res-liters">12.03</span> л</div>
+                        </div>
+                        <div class="h-8 w-px bg-slate-200"></div>
+                        <div>
+                            <div class="text-[11px] font-medium text-slate-500">Стоимость</div>
+                            <div class="text-lg font-bold text-[#1B4965]"><span id="q-trip-res-cost">19.83</span> €</div>
+                        </div>
+                    </div>
+                    <button type="button" onclick="addFromMiniCalcTrips()"
+                        class="px-4 py-2.5 bg-[#1B4965] hover:bg-[#14374d] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <span>Добавить результат в таблицу</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Форма мини-калькулятора для Листа 2 (Обратный расчет по чеку) -->
+            <div id="mini-calc-consumption" class="hidden p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+                <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3.5">
+                    <div>
+                        <label for="q-cons-station" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Дата / Заправка</label>
+                        <input type="text" id="q-cons-station" placeholder="Circle K Силламяэ"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:outline-none focus:border-[#1B4965] focus:ring-2 focus:ring-[#1B4965]/20">
+                    </div>
+                    <div>
+                        <label for="q-cons-dist" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Пройдено (км)</label>
+                        <input type="number" id="q-cons-dist" value="540" min="0" step="any" oninput="updateMiniCalcConsumption()"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#1B4965] focus:ring-2 focus:ring-[#1B4965]/20">
+                    </div>
+                    <div>
+                        <label for="q-cons-liters" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Заправлено (л)</label>
+                        <input type="number" id="q-cons-liters" value="36.2" min="0" step="any" oninput="updateMiniCalcConsumption()"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#1B4965] focus:ring-2 focus:ring-[#1B4965]/20">
+                    </div>
+                    <div>
+                        <label for="q-cons-price" class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Цена топлива (€/л)</label>
+                        <input type="number" id="q-cons-price" value="1.649" min="0" step="any" oninput="updateMiniCalcConsumption()"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#1B4965] focus:ring-2 focus:ring-[#1B4965]/20">
+                    </div>
+                </div>
+
+                <div class="lg:col-span-4 bg-slate-50 rounded-xl p-3.5 border border-slate-200 flex flex-col sm:flex-row lg:flex-col xl:flex-row items-stretch sm:items-center justify-between gap-3">
+                    <div class="flex items-center gap-4">
+                        <div>
+                            <div class="text-[11px] font-medium text-slate-500">Факт. расход</div>
+                            <div class="text-base font-bold text-[#1B4965]"><span id="q-cons-res-avg">6.70</span> л/100</div>
+                        </div>
+                        <div class="h-8 w-px bg-slate-200"></div>
+                        <div>
+                            <div class="text-[11px] font-medium text-slate-500">По чеку</div>
+                            <div class="text-lg font-bold text-slate-900"><span id="q-cons-res-cost">59.69</span> €</div>
+                        </div>
+                    </div>
+                    <button type="button" onclick="addFromMiniCalcConsumption()"
+                        class="px-4 py-2.5 bg-[#1B4965] hover:bg-[#14374d] active:scale-[0.99] text-white text-xs sm:text-sm font-semibold rounded-xl transition flex items-center justify-center gap-1.5 shadow-sm shrink-0">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <span>Добавить результат в таблицу</span>
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- БЛОК 2: Рабочая книга (Веб-таблица с 2 листами и интеграцией с Google Таблицами) -->
+        <section class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden flex flex-col">
+
+            <!-- Панель инструментов совместимости с Google Таблицами и управления строками -->
+            <div class="p-4 sm:px-6 bg-white border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3.5">
+                <!-- Левая группа: работа со строками -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="addNewRow()"
+                        class="px-3.5 py-2 bg-[#1B4965] hover:bg-[#14374d] text-white text-xs sm:text-sm font-semibold rounded-xl transition flex items-center gap-1.5 shadow-sm">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        <span>Добавить строку</span>
+                    </button>
+
+                    <button id="btn-reset" type="button" onclick="handleResetClick()"
+                        class="px-3 py-2 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-300 hover:border-rose-200 text-xs sm:text-sm font-medium rounded-xl transition">
+                        Очистить / Сбросить к примерам
+                    </button>
+                </div>
+
+                <!-- Правая группа: интеграция с docs.google.com -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" onclick="copyForGoogleSheets()"
+                        class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold rounded-xl transition flex items-center gap-1.5 shadow-sm"
+                        title="Копирует таблицу с заголовками для мгновенной вставки по Ctrl+V в Google Таблицы">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                        </svg>
+                        <span>Копировать для Google Таблиц</span>
+                    </button>
+
+                    <button type="button" onclick="exportCSV()"
+                        class="px-3 py-2 bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-300 text-xs sm:text-sm font-semibold rounded-xl transition flex items-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>Экспорт в CSV</span>
+                    </button>
+
+                    <button type="button" onclick="document.getElementById('csv-file-input').click()"
+                        class="px-3 py-2 bg-slate-100 hover:bg-slate-200/80 text-slate-800 border border-slate-300 text-xs sm:text-sm font-semibold rounded-xl transition flex items-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                        </svg>
+                        <span>Импорт из CSV</span>
+                    </button>
+                    <input type="file" id="csv-file-input" accept=".csv,text/csv" class="hidden" onchange="importCSV(event)">
+                </div>
+            </div>
+
+            <!-- Строка формул (визуальный индикатор в стиле Google Таблиц) -->
+            <div class="px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center gap-2 text-xs text-slate-600 overflow-x-auto">
+                <span class="font-mono font-bold text-[#1B4965] bg-white px-2 py-0.5 rounded border border-slate-300 shrink-0">fx</span>
+                <span id="formula-bar-text" class="font-mono whitespace-nowrap">
+                    Формула листа: Топливо (л) = (Расстояние / 100) * Расход  |  Стоимость (€) = Топливо * Цена
+                </span>
+            </div>
+
+            <!-- КОНТЕЙНЕР ТАБЛИЦЫ С ЧЕТКИМИ ГРАНИЦАМИ ЯЧЕЕК -->
+            <div class="overflow-x-auto">
+                <table class="w-full border-collapse min-w-[960px] text-sm">
+                    <thead id="sheet-thead">
+                        <!-- Заголовки генерируются в зависимости от активного листа -->
+                    </thead>
+                    <tbody id="sheet-tbody" class="divide-y divide-slate-200">
+                        <!-- Строки данных генерируются динамически -->
+                    </tbody>
+                    <tfoot id="sheet-tfoot">
+                        <!-- Итоговая строка генерируется динамически -->
+                    </tfoot>
+                </table>
+            </div>
+
+            <!-- Нижняя панель вкладок листов (в стиле Google Sheets) -->
+            <div class="bg-slate-100 border-t border-slate-300 px-3 pt-2 pb-0 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1">
+                    <!-- Вкладка 1 -->
+                    <button id="sheet-tab-trips" type="button" onclick="switchSheet('trips')"
+                        class="px-4 py-2.5 text-xs sm:text-sm font-bold rounded-t-xl border-t border-x transition-all bg-white text-[#1B4965] border-slate-300 -mb-px shadow-sm flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-[#1B4965]"></span>
+                        <span>Калькулятор и учет поездок</span>
+                    </button>
+
+                    <!-- Вкладка 2 -->
+                    <button id="sheet-tab-consumption" type="button" onclick="switchSheet('consumption')"
+                        class="px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-t border-x border-transparent transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        <span>Расчет среднего расхода</span>
+                    </button>
+                </div>
+
+                <div class="text-[11px] text-slate-500 pb-2 pr-2">
+                    Совет: нажмите «Копировать для Google Таблиц», откройте docs.google.com и нажмите Ctrl+V
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // Ключ сохранения в localStorage браузера
+        const STORAGE_KEY = 'fuel_google_sheets_web_app_v2';
+
+        // Начальные реалистичные примеры поездок и заправок по Эстонии
+        const DEFAULT_DATA = {
+            activeSheet: 'trips',
+            trips: [
+                {
+                    id: 101,
+                    dateRoute: '01.12.2026 — Силламяэ → Таллинн',
+                    distance: 185,
+                    consumption: 6.4,
+                    price: 1.649,
+                    note: 'Трасса E20, зимняя резина'
+                },
+                {
+                    id: 102,
+                    dateRoute: '27.11.2026 — Силламяэ → Тарту',
+                    distance: 178,
+                    consumption: 6.6,
+                    price: 1.639,
+                    note: 'Поездка через Йыхви и Муствеэ'
+                },
+                {
+                    id: 103,
+                    dateRoute: '22.11.2026 — Силламяэ → Нарва → Силламяэ',
+                    distance: 54,
+                    consumption: 7.1,
+                    price: 1.629,
+                    note: 'Город + короткий участок шоссе'
+                }
+            ],
+            consumption: [
+                {
+                    id: 201,
+                    dateStation: '01.12.2026 — Circle K Силламяэ (95 Miles)',
+                    distance: 615,
+                    liters: 40.2,
+                    price: 1.649,
+                    note: 'Заправка до полного бака'
+                },
+                {
+                    id: 202,
+                    dateStation: '18.11.2026 — Alexela Йыхви (95)',
+                    distance: 542,
+                    liters: 36.8,
+                    price: 1.629,
+                    note: 'Смешанный цикл, карта клиента -3 с/л'
+                },
+                {
+                    id: 203,
+                    dateStation: '04.11.2026 — Neste Таллинн (Futura 95)',
+                    distance: 680,
+                    liters: 42.5,
+                    price: 1.659,
+                    note: 'Дальняя поездка по шоссе'
+                }
+            ]
+        };
+
+        let appState = null;
+        let resetTimer = null;
+
+        // Текущая дата в формате ДД.ММ.ГГГГ
+        function getTodayStr() {
+            const d = new Date();
+            const day = String(d.getDate()).padStart(2, '0');
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const year = d.getFullYear();
+            return `${day}.${month}.${year}`;
+        }
+
+        // Показ всплывающего уведомления
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-message').textContent = msg;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3200);
+        }
+
+        // Загрузка состояния из localStorage
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && Array.isArray(parsed.trips) && Array.isArray(parsed.consumption)) {
+                        appState = parsed;
+                        return;
+                    }
+                }
+            } catch (e) {
+                console.error('Ошибка чтения localStorage:', e);
+            }
+            appState = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        }
+
+        // Сохранение состояния в localStorage
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('Ошибка записи в localStorage:', e);
+            }
+        }
+
+        // Экранирование HTML-атрибутов
+        function escapeAttr(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        // Переключение между Листом 1 («Калькулятор и учет поездок») и Листом 2 («Расчет среднего расхода»)
+        function switchSheet(sheetName) {
+            appState.activeSheet = sheetName;
+            saveState();
+
+            const tabTrips = document.getElementById('sheet-tab-trips');
+            const tabCons = document.getElementById('sheet-tab-consumption');
+            const btnTrips = document.getElementById('calc-mode-btn-trips');
+            const btnCons = document.getElementById('calc-mode-btn-consumption');
+            const miniTrips = document.getElementById('mini-calc-trips');
+            const miniCons = document.getElementById('mini-calc-consumption');
+            const subtitle = document.getElementById('calc-subtitle');
+            const formulaBar = document.getElementById('formula-bar-text');
+
+            if (sheetName === 'trips') {
+                tabTrips.className = 'px-4 py-2.5 text-xs sm:text-sm font-bold rounded-t-xl border-t border-x transition-all bg-white text-[#1B4965] border-slate-300 -mb-px shadow-sm flex items-center gap-2';
+                tabCons.className = 'px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-t border-x border-transparent transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 flex items-center gap-2';
+
+                btnTrips.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-[#1B4965] text-white shadow-sm';
+                btnCons.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+
+                miniTrips.classList.remove('hidden');
+                miniCons.classList.add('hidden');
+                subtitle.textContent = 'Лист 1: расчет необходимого топлива и стоимости поездки';
+                formulaBar.textContent = 'Формула листа: Необходимое топливо (л) = (Расстояние / 100) * Средний расход  |  Стоимость поездки (€) = Топливо * Цена';
+            } else {
+                tabCons.className = 'px-4 py-2.5 text-xs sm:text-sm font-bold rounded-t-xl border-t border-x transition-all bg-white text-[#1B4965] border-slate-300 -mb-px shadow-sm flex items-center gap-2';
+                tabTrips.className = 'px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-xl border-t border-x border-transparent transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-200/70 flex items-center gap-2';
+
+                btnCons.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all bg-[#1B4965] text-white shadow-sm';
+                btnTrips.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+
+                miniCons.classList.remove('hidden');
+                miniTrips.classList.add('hidden');
+                subtitle.textContent = 'Лист 2: обратный расчет фактического расхода по чеку АЗС';
+                formulaBar.textContent = 'Формула листа: Фактический расход (л/100 км) = (Заправлено топлива / Пройденное расстояние) * 100  |  Стоимость заправки (€) = Топливо * Цена';
+            }
+
+            renderSheet();
+        }
+
+        // Мгновенный пересчет мини-калькулятора Листа 1
+        function updateMiniCalcTrips() {
+            const dist = Math.max(0, parseFloat(document.getElementById('q-trip-dist').value) || 0);
+            const cons = Math.max(0, parseFloat(document.getElementById('q-trip-cons').value) || 0);
+            const price = Math.max(0, parseFloat(document.getElementById('q-trip-price').value) || 0);
+
+            const liters = (dist / 100) * cons;
+            const cost = liters * price;
+
+            document.getElementById('q-trip-res-liters').textContent = liters.toFixed(2);
+            document.getElementById('q-trip-res-cost').textContent = cost.toFixed(2);
+        }
+
+        // Мгновенный пересчет мини-калькулятора Листа 2
+        function updateMiniCalcConsumption() {
+            const dist = Math.max(0, parseFloat(document.getElementById('q-cons-dist').value) || 0);
+            const liters = Math.max(0, parseFloat(document.getElementById('q-cons-liters').value) || 0);
+            const price = Math.max(0, parseFloat(document.getElementById('q-cons-price').value) || 0);
+
+            const avg = dist > 0 ? (liters / dist) * 100 : 0;
+            const cost = liters * price;
+
+            document.getElementById('q-cons-res-avg').textContent = avg.toFixed(2);
+            document.getElementById('q-cons-res-cost').textContent = cost.toFixed(2);
+        }
+
+        // Добавление результата из мини-калькулятора в Лист 1
+        function addFromMiniCalcTrips() {
+            const routeRaw = document.getElementById('q-trip-route').value.trim();
+            const dist = Math.max(0, parseFloat(document.getElementById('q-trip-dist').value) || 0);
+            const cons = Math.max(0, parseFloat(document.getElementById('q-trip-cons').value) || 0);
+            const price = Math.max(0, parseFloat(document.getElementById('q-trip-price').value) || 0);
+
+            const dateRoute = routeRaw ? `${getTodayStr()} — ${routeRaw}` : `${getTodayStr()} — Поездка (${dist} км)`;
+
+            appState.trips.unshift({
+                id: Date.now(),
+                dateRoute,
+                distance: dist,
+                consumption: cons,
+                price: price,
+                note: 'Добавлено из быстрого калькулятора'
+            });
+
+            document.getElementById('q-trip-route').value = '';
+            saveState();
+            renderSheet();
+            showToast('Поездка добавлена в таблицу');
+        }
+
+        // Добавление результата из мини-калькулятора в Лист 2
+        function addFromMiniCalcConsumption() {
+            const stationRaw = document.getElementById('q-cons-station').value.trim();
+            const dist = Math.max(0, parseFloat(document.getElementById('q-cons-dist').value) || 0);
+            const liters = Math.max(0, parseFloat(document.getElementById('q-cons-liters').value) || 0);
+            const price = Math.max(0, parseFloat(document.getElementById('q-cons-price').value) || 0);
+
+            const dateStation = stationRaw ? `${getTodayStr()} — ${stationRaw}` : `${getTodayStr()} — АЗС (${liters} л)`;
+
+            appState.consumption.unshift({
+                id: Date.now(),
+                dateStation,
+                distance: dist,
+                liters: liters,
+                price: price,
+                note: 'Чек АЗС'
+            });
+
+            document.getElementById('q-cons-station').value = '';
+            saveState();
+            renderSheet();
+            showToast('Заправка добавлена в таблицу');
+        }
+
+        // Добавление новой пустой строки в активный лист
+        function addNewRow() {
+            if (appState.activeSheet === 'trips') {
+                const defaultPrice = parseFloat(document.getElementById('q-trip-price').value) || 1.65;
+                const defaultCons = parseFloat(document.getElementById('q-trip-cons').value) || 6.5;
+                appState.trips.push({
+                    id: Date.now(),
+                    dateRoute: `${getTodayStr()} — Новый маршрут`,
+                    distance: 100,
+                    consumption: defaultCons,
+                    price: defaultPrice,
+                    note: ''
+                });
+            } else {
+                const defaultPrice = parseFloat(document.getElementById('q-cons-price').value) || 1.65;
+                appState.consumption.push({
+                    id: Date.now(),
+                    dateStation: `${getTodayStr()} — АЗС`,
+                    distance: 500,
+                    liters: 32.5,
+                    price: defaultPrice,
+                    note: ''
+                });
+            }
+            saveState();
+            renderSheet();
+            showToast('Новая строка добавлена');
+        }
+
+        // Дублирование строки
+        function duplicateRow(id) {
+            const list = appState[appState.activeSheet];
+            const index = list.findIndex(item => item.id === id);
+            if (index === -1) return;
+
+            const copy = JSON.parse(JSON.stringify(list[index]));
+            copy.id = Date.now() + Math.floor(Math.random() * 1000);
+            list.splice(index + 1, 0, copy);
+
+            saveState();
+            renderSheet();
+            showToast('Строка продублирована');
+        }
+
+        // Удаление строки
+        function deleteRow(id) {
+            appState[appState.activeSheet] = appState[appState.activeSheet].filter(item => item.id !== id);
+            saveState();
+            renderSheet();
+            showToast('Строка удалена');
+        }
+
+        // Редактирование ячейки в реальном времени без потери фокуса
+        function onCellInput(id, field, value) {
+            const sheet = appState.activeSheet;
+            const row = appState[sheet].find(r => r.id === id);
+            if (!row) return;
+
+            if (field === 'dateRoute' || field === 'dateStation' || field === 'note') {
+                row[field] = value;
+            } else {
+                const num = parseFloat(value);
+                row[field] = isNaN(num) || num < 0 ? 0 : num;
+
+                // Мгновенный пересчет вычисляемых ячеек текущей строки
+                if (sheet === 'trips') {
+                    const liters = (row.distance / 100) * row.consumption;
+                    const cost = liters * row.price;
+                    const el1 = document.getElementById(`calc-col1-${id}`);
+                    const el2 = document.getElementById(`calc-col2-${id}`);
+                    if (el1) el1.textContent = liters.toFixed(2);
+                    if (el2) el2.textContent = cost.toFixed(2) + ' €';
+                } else {
+                    const actualCons = row.distance > 0 ? (row.liters / row.distance) * 100 : 0;
+                    const cost = row.liters * row.price;
+                    const el1 = document.getElementById(`calc-col1-${id}`);
+                    const el2 = document.getElementById(`calc-col2-${id}`);
+                    if (el1) el1.textContent = actualCons.toFixed(2);
+                    if (el2) el2.textContent = cost.toFixed(2) + ' €';
+                }
+            }
+
+            saveState();
+            renderTotals();
+        }
+
+        // Отрисовка заголовков, строк и итогов активного листа
+        function renderSheet() {
+            const thead = document.getElementById('sheet-thead');
+            const tbody = document.getElementById('sheet-tbody');
+            const sheet = appState.activeSheet;
+
+            if (sheet === 'trips') {
+                thead.innerHTML = `
+                    <tr class="bg-slate-100 border-b border-slate-300 text-xs font-bold text-slate-700">
+                        <th class="w-10 py-2.5 px-2 text-center border-r border-slate-300 text-slate-400 font-mono">#</th>
+                        <th class="py-2.5 px-3 text-left border-r border-slate-300 w-[23%]">Дата / Маршрут</th>
+                        <th class="py-2.5 px-3 text-right border-r border-slate-300 w-[11%]">Расстояние (км)</th>
+                        <th class="py-2.5 px-3 text-right border-r border-slate-300 w-[12%]">Средний расход (л/100 км)</th>
+                        <th class="py-2.5 px-3 text-right border-r border-slate-300 w-[11%]">Цена топлива (€/л)</th>
+                        <th class="py-2.5 px-3 text-right border-r border-slate-300 w-[12%] bg-sky-50/80 text-[#1B4965]">Необходимое топливо (л)</th>
+                        <th class="py-2.5 px-3 text-right border-r border-slate-300 w-[12%] bg-emerald-50/80 text-emerald-900">Стоимость поездки (€)</th>
+                        <th class="py-2.5 px-3 text-left border-r border-slate-300 w-[13%]">Примечание</th>
+                        <th class="py-2.5 px-2 text-center w-[6%]">Действия</th>
+                    </tr>
+                `;
+
+                if (appState.trips.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="9" class="py-10 text-center text-slate-400">
+                                Лист «Калькулятор и учет поездок» пуст. Нажмите «Добавить строку» или используйте быстрый калькулятор сверху.
+                            </td>
+                        </tr>
+                    `;
+                } else {
+                    tbody.innerHTML = appState.trips.map((row, idx) => {
+                        const liters = (row.distance / 100) * row.consumption;
+                        const cost = liters * row.price;
+
+                        return `
+                            <tr class="hover:bg-sky-50/30 transition-colors">
+                                <td class="py-1.5 px-2 text-center border-r border-slate-200 bg-slate-50 text-xs font-mono text-slate-400 select-none">${idx + 1}</td>
+                                <td class="p-0 border-r border-slate-200">
+                                    <input type="text" value="${escapeAttr(row.dateRoute)}"
+                                        oninput="onCellInput(${row.id}, 'dateRoute', this.value)"
+                                        class="sheet-cell-input px-3 py-2 text-slate-900 font-medium">
+                                </td>
+                                <td class="p-0 border-r border-slate-200">
+                                    <input type="number" min="0" step="any" value="${row.distance}"
+                                        oninput="onCellInput(${row.id}, 'distance', this.value)"
+                                        class="sheet-cell-input px-3 py-2 text-right font-mono text-slate-900">
+                                </td>
+                                <td class="p-0 border-r border-slate-200">
+                                    <input type="number" min="0" step="any" value="${row.consumption}"
+                                        oninput="onCellInput(${row.id}, 'consumption', this.value)"
+                                        class="sheet-cell-input px-3 py-2 text-right font-mono text-slate-900">
+                                </td>
+                                <td class="p-0 border-r border-slate-200">
+                                    <input type="number" min="0" step="any" value="${row.price}"
+                                        oninput="onCellInput(${row.id}, 'price', this.value)"
+                                        class="sheet-cell-input px-3 py-2 text-right font-mono text-slate-900">
+                                </td>
+                                <td class="py-2 px-3 text-right font-mono font-semibold text-[#1B4965] bg-sky-50/40 border-r border-slate-200 select-all">
+                                    <span id="calc-col1-${row.id}">${liters.toFixed(2)}</span>
+                                </td>
+                                <td class="py-2 px-3 text-right font-mono font-bold text-emerald-800 bg-emerald-50/40 border-r border-slate-200 select-all">
+                                    <span id="calc-col2-${row.id}">${cost.toFixed(2)} €</span>
+                                </td>
+                                <td class="p-0 border-r border-slate-200">
+                                    <input type="text" value="${escapeAttr(row.note)}" placeholder="—"
+                                        oninput="onCellInput(${row.id}, 'note', this.value)"
+                                        class="sheet-cell-input px-3 py-2 text-slate-600 text-xs">
+                                </td>
+                                <td class="py-1.5 px-2 text-center whitespace-nowrap">
+                                    <div class="inline-flex items-center gap-1">
+                                        <button type="button" onclick="duplicateRow(${row.id})" title="Дублировать строку"
+                                            class="p-1.5 text-slate-400 hover:text-[#1B4965] hover:bg-sky-50 rounded-lg transition">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                            </svg>
+                                        </button>
+                                        <button type="button" onclick="deleteRow(${row.id})" title="Удалить строку"
+                                            class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            } else {
+                // Лист 2: Расчет среднего расхода
+                thead.innerHTML = `
+                    <tr class="bg-slate-100 border-b border-slate-300 text-xs font-bold text-slate-700">
+                        <th class="w-10 py-2.5 px-2 text-center border-r border-slate-300 text-slate-400 font-mono">#</th>
+                        <th class="py-2.5 px-3 text-left border-r border-slate-300 w-[23%]">Дата / Заправка</th>
+                        <th class="py-2.5 px-3 text-right border-r border-slate-300 w-[11%]">Пройденное расстояние (км)</th>
+                        <th class="py-2.5 px-3 text-right border-r border-slate-300 w-[12%]">Заправлено топлива (л)</th>
+                        <th class="py-2.5 px-3 text-right border-r border-slate-300 w-[11%]">Цена топлива (€/л)</th>
+                        <th class="py-2.5 px-3 text-right border-r border-slate-300 w-[12%] bg-sky-50/80 text-[#1B4965]">Фактический расход (л/100 км)</th>
+                        <th class="py-2.5 px-3 text-right border-r border-slate-300 w-[12%] bg-emerald-50/80 text-emerald-900">Стоимость заправки (€)</th>
+                        <th class="py-2.5 px-3 text-left border-r border-slate-300 w-[13%]">Примечание</th>
+                        <th class="py-2.5 px-2 text-center w-[6%]">Действия</th>
+                    </tr>
+                `;
+
+                if (appState.consumption.length === 0) {
+                    tbody.innerHTML = `
+                        <tr>
+                            <td colspan="9" class="py-10 text-center text-slate-400">
+                                Лист «Расчет среднего расхода» пуст. Нажмите «Добавить строку» или внесите данные чека сверху.
+                            </td>
+                        </tr>
+                    `;
+                } else {
+                    tbody.innerHTML = appState.consumption.map((row, idx) => {
+                        const actualCons = row.distance > 0 ? (row.liters / row.distance) * 100 : 0;
+                        const cost = row.liters * row.price;
+
+                        return `
+                            <tr class="hover:bg-sky-50/30 transition-colors">
+                                <td class="py-1.5 px-2 text-center border-r border-slate-200 bg-slate-50 text-xs font-mono text-slate-400 select-none">${idx + 1}</td>
+                                <td class="p-0 border-r border-slate-200">
+                                    <input type="text" value="${escapeAttr(row.dateStation)}"
+                                        oninput="onCellInput(${row.id}, 'dateStation', this.value)"
+                                        class="sheet-cell-input px-3 py-2 text-slate-900 font-medium">
+                                </td>
+                                <td class="p-0 border-r border-slate-200">
+                                    <input type="number" min="0" step="any" value="${row.distance}"
+                                        oninput="onCellInput(${row.id}, 'distance', this.value)"
+                                        class="sheet-cell-input px-3 py-2 text-right font-mono text-slate-900">
+                                </td>
+                                <td class="p-0 border-r border-slate-200">
+                                    <input type="number" min="0" step="any" value="${row.liters}"
+                                        oninput="onCellInput(${row.id}, 'liters', this.value)"
+                                        class="sheet-cell-input px-3 py-2 text-right font-mono text-slate-900">
+                                </td>
+                                <td class="p-0 border-r border-slate-200">
+                                    <input type="number" min="0" step="any" value="${row.price}"
+                                        oninput="onCellInput(${row.id}, 'price', this.value)"
+                                        class="sheet-cell-input px-3 py-2 text-right font-mono text-slate-900">
+                                </td>
+                                <td class="py-2 px-3 text-right font-mono font-semibold text-[#1B4965] bg-sky-50/40 border-r border-slate-200 select-all">
+                                    <span id="calc-col1-${row.id}">${actualCons.toFixed(2)}</span>
+                                </td>
+                                <td class="py-2 px-3 text-right font-mono font-bold text-emerald-800 bg-emerald-50/40 border-r border-slate-200 select-all">
+                                    <span id="calc-col2-${row.id}">${cost.toFixed(2)} €</span>
+                                </td>
+                                <td class="p-0 border-r border-slate-200">
+                                    <input type="text" value="${escapeAttr(row.note)}" placeholder="—"
+                                        oninput="onCellInput(${row.id}, 'note', this.value)"
+                                        class="sheet-cell-input px-3 py-2 text-slate-600 text-xs">
+                                </td>
+                                <td class="py-1.5 px-2 text-center whitespace-nowrap">
+                                    <div class="inline-flex items-center gap-1">
+                                        <button type="button" onclick="duplicateRow(${row.id})" title="Дублировать строку"
+                                            class="p-1.5 text-slate-400 hover:text-[#1B4965] hover:bg-sky-50 rounded-lg transition">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                                            </svg>
+                                        </button>
+                                        <button type="button" onclick="deleteRow(${row.id})" title="Удалить строку"
+                                            class="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        `;
+                    }).join('');
+                }
+            }
+
+            renderTotals();
+        }
+
+        // Отрисовка итоговой строки внизу таблицы
+        function renderTotals() {
+            const tfoot = document.getElementById('sheet-tfoot');
+            const sheet = appState.activeSheet;
+
+            if (sheet === 'trips') {
+                let sumDist = 0;
+                let sumLiters = 0;
+                let sumCost = 0;
+
+                appState.trips.forEach(r => {
+                    const liters = (r.distance / 100) * r.consumption;
+                    const cost = liters * r.price;
+                    sumDist += r.distance;
+                    sumLiters += liters;
+                    sumCost += cost;
+                });
+
+                const weightedAvgCons = sumDist > 0 ? (sumLiters / sumDist) * 100 : 0;
+
+                tfoot.innerHTML = `
+                    <tr class="bg-[#1B4965] text-white font-bold text-xs sm:text-sm border-t-2 border-slate-400">
+                        <td class="py-3 px-2 text-center border-r border-white/15 font-mono text-sky-200">Σ</td>
+                        <td class="py-3 px-3 border-r border-white/15">ИТОГО ПО ПОЕЗДКАМ (${appState.trips.length})</td>
+                        <td class="py-3 px-3 text-right font-mono border-r border-white/15">${sumDist.toFixed(1).replace(/\.0$/, '')} км</td>
+                        <td class="py-3 px-3 text-right font-mono border-r border-white/15 text-sky-200" title="Средневзвешенный расход">${weightedAvgCons.toFixed(2)} л/100</td>
+                        <td class="py-3 px-3 text-right border-r border-white/15 text-white/50">—</td>
+                        <td class="py-3 px-3 text-right font-mono border-r border-white/15 text-amber-300">${sumLiters.toFixed(2)} л</td>
+                        <td class="py-3 px-3 text-right font-mono border-r border-white/15 text-emerald-300 text-sm sm:text-base">${sumCost.toFixed(2)} €</td>
+                        <td class="py-3 px-3 border-r border-white/15 text-xs font-normal text-sky-200">Средневзвешенный расчет</td>
+                        <td class="py-3 px-2"></td>
+                    </tr>
+                `;
+            } else {
+                let sumDist = 0;
+                let sumLiters = 0;
+                let sumCost = 0;
+
+                appState.consumption.forEach(r => {
+                    sumDist += r.distance;
+                    sumLiters += r.liters;
+                    sumCost += r.liters * r.price;
+                });
+
+                const avgActualCons = sumDist > 0 ? (sumLiters / sumDist) * 100 : 0;
+
+                tfoot.innerHTML = `
+                    <tr class="bg-[#1B4965] text-white font-bold text-xs sm:text-sm border-t-2 border-slate-400">
+                        <td class="py-3 px-2 text-center border-r border-white/15 font-mono text-sky-200">Σ</td>
+                        <td class="py-3 px-3 border-r border-white/15">ИТОГО ПО ЗАПРАВКАМ (${appState.consumption.length})</td>
+                        <td class="py-3 px-3 text-right font-mono border-r border-white/15">${sumDist.toFixed(1).replace(/\.0$/, '')} км</td>
+                        <td class="py-3 px-3 text-right font-mono border-r border-white/15 text-amber-300">${sumLiters.toFixed(2)} л</td>
+                        <td class="py-3 px-3 text-right border-r border-white/15 text-white/50">—</td>
+                        <td class="py-3 px-3 text-right font-mono border-r border-white/15 text-sky-200" title="Средний фактический расход">${avgActualCons.toFixed(2)} л/100</td>
+                        <td class="py-3 px-3 text-right font-mono border-r border-white/15 text-emerald-300 text-sm sm:text-base">${sumCost.toFixed(2)} €</td>
+                        <td class="py-3 px-3 border-r border-white/15 text-xs font-normal text-sky-200">Средний факт. расход</td>
+                        <td class="py-3 px-2"></td>
+                    </tr>
+                `;
+            }
+        }
+
+        // Формирование двумерного массива строк для активного листа (совместимо со структурой Google Таблицы)
+        function buildSheetMatrix(useCommaDecimal = true) {
+            const fmt = (num, digits) => {
+                const s = Number(num).toFixed(digits);
+                return useCommaDecimal ? s.replace('.', ',') : s;
+            };
+            const fmtRaw = (num) => {
+                const s = String(num);
+                return useCommaDecimal ? s.replace('.', ',') : s;
+            };
+
+            const matrix = [];
+
+            if (appState.activeSheet === 'trips') {
+                matrix.push([
+                    'Дата / Маршрут',
+                    'Расстояние (км)',
+                    'Средний расход (л/100 км)',
+                    'Цена топлива (€/л)',
+                    'Необходимое топливо (л)',
+                    'Стоимость поездки (€)',
+                    'Примечание'
+                ]);
+
+                let sumDist = 0, sumLiters = 0, sumCost = 0;
+
+                appState.trips.forEach(r => {
+                    const liters = (r.distance / 100) * r.consumption;
+                    const cost = liters * r.price;
+                    sumDist += r.distance;
+                    sumLiters += liters;
+                    sumCost += cost;
+
+                    matrix.push([
+                        r.dateRoute,
+                        fmtRaw(r.distance),
+                        fmtRaw(r.consumption),
+                        fmtRaw(r.price),
+                        fmt(liters, 2),
+                        fmt(cost, 2),
+                        r.note || ''
+                    ]);
+                });
+
+                const avgCons = sumDist > 0 ? (sumLiters / sumDist) * 100 : 0;
+                matrix.push([
+                    'ИТОГО',
+                    fmt(sumDist, 1),
+                    fmt(avgCons, 2),
+                    '',
+                    fmt(sumLiters, 2),
+                    fmt(sumCost, 2),
+                    ''
+                ]);
+            } else {
+                matrix.push([
+                    'Дата / Заправка',
+                    'Пройденное расстояние (км)',
+                    'Заправлено топлива (л)',
+                    'Цена топлива (€/л)',
+                    'Фактический расход (л/100 км)',
+                    'Стоимость заправки (€)',
+                    'Примечание'
+                ]);
+
+                let sumDist = 0, sumLiters = 0, sumCost = 0;
+
+                appState.consumption.forEach(r => {
+                    const actualCons = r.distance > 0 ? (r.liters / r.distance) * 100 : 0;
+                    const cost = r.liters * r.price;
+                    sumDist += r.distance;
+                    sumLiters += r.liters;
+                    sumCost += cost;
+
+                    matrix.push([
+                        r.dateStation,
+                        fmtRaw(r.distance),
+                        fmtRaw(r.liters),
+                        fmtRaw(r.price),
+                        fmt(actualCons, 2),
+                        fmt(cost, 2),
+                        r.note || ''
+                    ]);
+                });
+
+                const avgActualCons = sumDist > 0 ? (sumLiters / sumDist) * 100 : 0;
+                matrix.push([
+                    'ИТОГО',
+                    fmt(sumDist, 1),
+                    fmt(sumLiters, 2),
+                    '',
+                    fmt(avgActualCons, 2),
+                    fmt(sumCost, 2),
+                    ''
+                ]);
+            }
+
+            return matrix;
+        }
+
+        // Копирование в буфер обмена в формате TSV (табуляция) для идеальной вставки по Ctrl+V в Google Таблицы
+        function copyForGoogleSheets() {
+            const matrix = buildSheetMatrix(true);
+            const tsvText = matrix.map(row =>
+                row.map(cell => String(cell).replace(/\t/g, ' ').replace(/\r?\n/g, ' ')).join('\t')
+            ).join('\n');
+
+            // Надежное копирование через скрытое textarea и document.execCommand('copy')
+            const textarea = document.createElement('textarea');
+            textarea.value = tsvText;
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            textarea.style.top = '0';
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+
+            let success = false;
+            try {
+                success = document.execCommand('copy');
+            } catch (err) {
+                console.error('Ошибка копирования:', err);
+            }
+            document.body.removeChild(textarea);
+
+            if (success) {
+                showToast('Скопировано! Откройте Google Таблицы и нажмите Ctrl+V');
+            } else {
+                showToast('Не удалось скопировать. Используйте кнопку «Экспорт в CSV»');
+            }
+        }
+
+        // Экспорт активного листа в CSV с UTF-8 BOM
+        function exportCSV() {
+            const matrix = buildSheetMatrix(true);
+            const csvLines = matrix.map(row =>
+                row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(';')
+            );
+
+            const csvContent = '\uFEFF' + csvLines.join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+
+            const sheetPrefix = appState.activeSheet === 'trips' ? 'kalkulyator_poezdok' : 'raschet_srednego_rashoda';
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `${sheetPrefix}_${getTodayStr()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('Файл CSV сохранен (совместим с Google Таблицами и Excel)');
+        }
+
+        // Разбор одной строки CSV с учетом кавычек и разделителей (; или ,)
+        function parseCSVLine(line, delimiter) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+
+            for (let i = 0; i < line.length; i++) {
+                const ch = line[i];
+                if (ch === '"') {
+                    if (inQuotes && line[i + 1] === '"') {
+                        current += '"';
+                        i++;
+                    } else {
+                        inQuotes = !inQuotes;
+                    }
+                } else if (ch === delimiter && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += ch;
+                }
+            }
+            result.push(current.trim());
+            return result;
+        }
+
+        // Импорт CSV-файла (выгруженного из Google Таблиц или Excel) в активный лист
+        function importCSV(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    let text = e.target.result || '';
+                    // Удаляем UTF-8 BOM, если присутствует
+                    text = text.replace(/^\uFEFF/, '');
+                    const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+
+                    if (lines.length < 2) {
+                        showToast('Файл CSV пуст или содержит только заголовки');
+                        return;
+                    }
+
+                    // Автоопределение разделителя (; или ,)
+                    const firstLine = lines[0];
+                    const delimiter = (firstLine.match(/;/g) || []).length >= (firstLine.match(/,/g) || []).length ? ';' : ',';
+
+                    const parseNum = (str) => {
+                        if (!str) return 0;
+                        const cleaned = String(str).replace(/[^\d.,-]/g, '').replace(',', '.');
+                        const num = parseFloat(cleaned);
+                        return isNaN(num) || num < 0 ? 0 : num;
+                    };
+
+                    const importedRows = [];
+
+                    for (let i = 1; i < lines.length; i++) {
+                        const cols = parseCSVLine(lines[i], delimiter);
+                        if (cols.length < 4) continue;
+
+                        const firstColUpper = (cols[0] || '').toUpperCase();
+                        // Пропускаем итоговую строку при импорте
+                        if (firstColUpper.startsWith('ИТОГО') || firstColUpper.startsWith('TOTAL')) continue;
+
+                        if (appState.activeSheet === 'trips') {
+                            importedRows.push({
+                                id: Date.now() + i,
+                                dateRoute: cols[0] || `${getTodayStr()} — Импорт`,
+                                distance: parseNum(cols[1]),
+                                consumption: parseNum(cols[2]),
+                                price: parseNum(cols[3]),
+                                note: cols[6] || ''
+                            });
+                        } else {
+                            importedRows.push({
+                                id: Date.now() + i,
+                                dateStation: cols[0] || `${getTodayStr()} — Импорт АЗС`,
+                                distance: parseNum(cols[1]),
+                                liters: parseNum(cols[2]),
+                                price: parseNum(cols[3]),
+                                note: cols[6] || ''
+                            });
+                        }
+                    }
+
+                    if (importedRows.length === 0) {
+                        showToast('Не удалось распознать строки данных в файле');
+                        return;
+                    }
+
+                    appState[appState.activeSheet] = importedRows;
+                    saveState();
+                    renderSheet();
+                    showToast(`Импортировано записей: ${importedRows.length}`);
+                } catch (err) {
+                    console.error('Ошибка импорта CSV:', err);
+                    showToast('Ошибка при чтении CSV-файла');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+            reader.readAsText(file, 'UTF-8');
+        }
+
+        // Сброс к примерам по умолчанию с защитой от случайного нажатия
+        function handleResetClick() {
+            const btn = document.getElementById('btn-reset');
+            if (btn.dataset.confirm !== 'true') {
+                btn.dataset.confirm = 'true';
+                btn.textContent = 'Точно сбросить? Нажмите еще раз';
+                btn.className = 'px-3 py-2 bg-rose-600 text-white border border-rose-600 text-xs sm:text-sm font-semibold rounded-xl transition';
+
+                clearTimeout(resetTimer);
+                resetTimer = setTimeout(() => {
+                    btn.dataset.confirm = 'false';
+                    btn.textContent = 'Очистить / Сбросить к примерам';
+                    btn.className = 'px-3 py-2 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-300 hover:border-rose-200 text-xs sm:text-sm font-medium rounded-xl transition';
+                }, 3500);
+            } else {
+                clearTimeout(resetTimer);
+                btn.dataset.confirm = 'false';
+                btn.textContent = 'Очистить / Сбросить к примерам';
+                btn.className = 'px-3 py-2 bg-white hover:bg-rose-50 text-slate-600 hover:text-rose-600 border border-slate-300 hover:border-rose-200 text-xs sm:text-sm font-medium rounded-xl transition';
+
+                const currentSheet = appState.activeSheet;
+                appState = JSON.parse(JSON.stringify(DEFAULT_DATA));
+                appState.activeSheet = currentSheet;
+                saveState();
+                renderSheet();
+                showToast('Таблица восстановлена к исходным примерам');
+            }
+        }
+
+        // Инициализация приложения при загрузке страницы
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            updateMiniCalcTrips();
+            updateMiniCalcConsumption();
+            switchSheet(appState.activeSheet || 'trips');
+        });
+    </script>
+</body>
+</html>
